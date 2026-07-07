@@ -93,6 +93,7 @@ Any `FormRequest` failure returns Laravel's standard shape, `422 Unprocessable C
 | `channel` (announcements) | `dashboard`, `email`, `both` |
 | `audience_type` | `all`, `license_status`, `manual_list` |
 | `notification type` | `admin_announcement`, `major_strategy_change`, `account_suspended`, `trial_ending_soon`, `payment_failed` |
+| `poi_type` (used inside `enabled_daily_pois_override` / `enabled_4h_pois_override` and the matching `platform_settings` defaults) | `ocl`, `resistance_key_level`, `support_key_level`, `rbs`, `sbr`, `inverse_ocl` |
 
 ---
 
@@ -194,15 +195,19 @@ Response `200` (shape A):
       "entry_model_preference": "QMR",
       "is_active": true,
       "poi_tolerance_pct_override": null,
+      "sl_buffer_pct_override": null,
       "zone_width_atr_multiplier_override": null,
       "poi_lookback_candles_override": null,
-      "scob_stacking_risk_cap_pct_override": null
+      "scob_stacking_risk_cap_pct_override": null,
+      "enabled_daily_pois_override": null,
+      "enabled_4h_pois_override": ["ocl", "rbs"]
     }
   ],
   "settings": {
     "trial_days": "14",
     "price_per_account_slot": "50",
     "default_poi_tolerance_pct": "0.1",
+    "default_sl_buffer_pct": "0.05",
     "default_zone_width_atr_multiplier": "1.5",
     "default_poi_lookback_candles": "50",
     "default_scob_stacking_risk_cap_pct": "2",
@@ -210,11 +215,13 @@ Response `200` (shape A):
     "deriv_distribution_enabled": "1",
     "forex_analyzer_enabled": "1",
     "forex_distribution_enabled": "1",
-    "abuse_detection_window_hours": "24"
+    "abuse_detection_window_hours": "24",
+    "default_enabled_daily_pois": "[\"ocl\",\"resistance_key_level\",\"support_key_level\",\"rbs\",\"sbr\",\"inverse_ocl\"]",
+    "default_enabled_4h_pois": "[\"ocl\",\"resistance_key_level\",\"support_key_level\",\"rbs\",\"sbr\",\"inverse_ocl\"]"
   }
 }
 ```
-Note `settings` values are always strings (raw `platform_settings.value` column) — the analyzer must cast as needed (e.g. `"1"` → boolean, `"14"` → int).
+Note `settings` values are always strings (raw `platform_settings.value` column) — the analyzer must cast as needed (e.g. `"1"` → boolean, `"14"` → int). `default_enabled_daily_pois` / `default_enabled_4h_pois` are strings containing JSON-encoded arrays — parse them, don't treat them as already-decoded arrays. Per-pair `enabled_daily_pois_override` / `enabled_4h_pois_override`, unlike the settings map, **are** already-decoded JSON arrays (or `null`) since they come from a native `json` column via Eloquent's array cast, not the raw settings key/value store.
 
 ---
 
@@ -639,12 +646,15 @@ Create/update request body (create requires `symbol`+`broker_source`; update fie
   "entry_model_preference": "QMR",
   "is_active": true,
   "poi_tolerance_pct_override": null,
+  "sl_buffer_pct_override": null,
   "zone_width_atr_multiplier_override": null,
   "poi_lookback_candles_override": null,
-  "scob_stacking_risk_cap_pct_override": null
+  "scob_stacking_risk_cap_pct_override": null,
+  "enabled_daily_pois_override": null,
+  "enabled_4h_pois_override": ["sbr", "inverse_ocl"]
 }
 ```
-`broker_source` in `deriv,forex_com`. `entry_model_preference` in `QMR,SBR_RBS`.
+`broker_source` in `deriv,forex_com`. `entry_model_preference` in `QMR,SBR_RBS`. `enabled_daily_pois_override` / `enabled_4h_pois_override` are nullable arrays of `poi_type` values (§4) — `null` means "use the global `default_enabled_daily_pois` / `default_enabled_4h_pois` setting," same null-means-default convention as every other `*_override` column on this table. Sent/returned as a real JSON array here (unlike the raw-string settings map in `/api/internal/config`), since these are native `json` columns. Any element outside the six valid `poi_type` values is rejected with `422`.
 
 **Side effect on update**: if `entry_model_preference` is included in the request and actually differs from the pair's previous value, a `major_strategy_change` notification is broadcast to every subscriber (dashboard-only, not email). No other field change triggers this.
 
@@ -653,8 +663,10 @@ Resource shape (all pair endpoints, shape B for single / `{"data":[...]}` for in
 {
   "id": 1, "symbol": "EURUSD", "broker_source": "forex_com",
   "entry_model_preference": "QMR", "is_active": true,
-  "poi_tolerance_pct_override": null, "zone_width_atr_multiplier_override": null,
-  "poi_lookback_candles_override": null, "scob_stacking_risk_cap_pct_override": null
+  "poi_tolerance_pct_override": null, "sl_buffer_pct_override": null,
+  "zone_width_atr_multiplier_override": null,
+  "poi_lookback_candles_override": null, "scob_stacking_risk_cap_pct_override": null,
+  "enabled_daily_pois_override": null, "enabled_4h_pois_override": ["sbr", "inverse_ocl"]
 }
 ```
 `DELETE` response: `200` `{ "message": "Pair deleted." }`
@@ -678,6 +690,11 @@ Request body (POST includes `key`; PUT takes `key` from the URL but still requir
 Both `key` and `value` are required strings — there's no typed value, everything is stored/sent as a string.
 
 **Sensitive keys** (currently just `resend_api_key`): the submitted `value` is encrypted before storage, and is **never** returned decrypted afterward — reads always show a masked placeholder once a value exists.
+
+**POI-list keys** (`default_enabled_daily_pois`, `default_enabled_4h_pois`): `value` must be a JSON-encoded array (as a string) containing only valid `poi_type` values (§4) — anything else is rejected with `422`. Note the array goes in JSON-encoded as the string value, same as every other setting:
+```json
+{ "key": "default_enabled_daily_pois", "value": "[\"ocl\",\"rbs\"]" }
+```
 
 Resource shape:
 ```json

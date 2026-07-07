@@ -20,6 +20,16 @@ class PlatformSetting extends Model
         'resend_api_key',
     ];
 
+    /**
+     * These keys store a JSON-encoded array of PoiType values as their string
+     * value -- UpsertPlatformSettingRequest validates against this list so an
+     * admin can't save a value the analyzer wouldn't be able to parse.
+     */
+    public const POI_LIST_KEYS = [
+        'default_enabled_daily_pois',
+        'default_enabled_4h_pois',
+    ];
+
     public static function get(string $key, mixed $default = null): mixed
     {
         return Cache::remember("platform_setting:{$key}", now()->addMinute(), function () use ($key, $default) {

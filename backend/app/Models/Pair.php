@@ -20,9 +20,12 @@ class Pair extends Model
         'entry_model_preference',
         'is_active',
         'poi_tolerance_pct_override',
+        'sl_buffer_pct_override',
         'zone_width_atr_multiplier_override',
         'poi_lookback_candles_override',
         'scob_stacking_risk_cap_pct_override',
+        'enabled_daily_pois_override',
+        'enabled_4h_pois_override',
     ];
 
     protected function casts(): array
@@ -32,9 +35,12 @@ class Pair extends Model
             'entry_model_preference' => EntryModelPreference::class,
             'is_active' => 'boolean',
             'poi_tolerance_pct_override' => 'decimal:4',
+            'sl_buffer_pct_override' => 'decimal:4',
             'zone_width_atr_multiplier_override' => 'decimal:4',
             'poi_lookback_candles_override' => 'integer',
             'scob_stacking_risk_cap_pct_override' => 'decimal:4',
+            'enabled_daily_pois_override' => 'array',
+            'enabled_4h_pois_override' => 'array',
         ];
     }
 
