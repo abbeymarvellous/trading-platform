@@ -331,10 +331,16 @@ def find_rejection(
 
     A candle "mitigates" once its wick range touches [mitigation_low,
     mitigation_high]. From that candle onward (same candle allowed), the
-    first candle whose body closes back on the expected side of
-    `level_price` confirms the rejection. `direction` is the direction
-    expected AFTER the rejection (BUY = close back above level_price,
-    SELL = close back below).
+    first candle whose ENTIRE BODY -- both open and close -- already sits
+    on the expected side of `level_price` confirms the rejection.
+    `direction` is the direction expected AFTER the rejection (BUY = open
+    and close both above level_price, SELL = both below). A candle whose
+    body straddles the level (e.g. opens on the wrong side, closes back
+    on the correct one) does NOT confirm -- close alone is not enough,
+    confirmed universal by the strategy owner against real chart cases
+    (e.g. the 2026-06-11 01:00 SBR candle: O=34492.59 above a
+    34461.75 SELL level, C=34394.63 below -- fails on open despite
+    closing correctly).
     """
     mitigation_candle: Optional[Candle] = None
     mitigation_index: Optional[int] = None
@@ -348,7 +354,10 @@ def find_rejection(
             else:
                 continue
 
-        confirmed = (c.close > level_price) if direction == Direction.BUY else (c.close < level_price)
+        confirmed = (
+            (c.open > level_price and c.close > level_price) if direction == Direction.BUY
+            else (c.open < level_price and c.close < level_price)
+        )
         if confirmed:
             return RejectionEvent(
                 level_price=level_price,
@@ -380,6 +389,11 @@ def find_latest_rejection(
     fresh rejection off the exact same structure that already rejected
     once before) be detected even when an earlier, already-resolved
     cycle exists further back in the same candle range.
+
+    Same whole-body requirement as `find_rejection` -- both open and
+    close must already sit on the expected side of `level_price`, not
+    just the close. See that function's own docstring for the real case
+    that proved close-alone insufficient.
     """
     mitigation_candle: Optional[Candle] = None
     mitigation_index: Optional[int] = None
@@ -394,7 +408,10 @@ def find_latest_rejection(
             else:
                 continue
 
-        confirmed = (c.close > level_price) if direction == Direction.BUY else (c.close < level_price)
+        confirmed = (
+            (c.open > level_price and c.close > level_price) if direction == Direction.BUY
+            else (c.open < level_price and c.close < level_price)
+        )
         if confirmed:
             latest = RejectionEvent(
                 level_price=level_price,

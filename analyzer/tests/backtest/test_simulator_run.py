@@ -364,7 +364,7 @@ def test_run_backtest_places_independent_trades_for_two_concurrent_cycles():
     d1 = series(d1_base, timedelta(days=1), [FLAT_ROW] * 14 + [
         (110, 112, 99, 100),
         (100.02, 115, 90, 114),
-        (95, 116, 89, 105),  # rejection confirms here (index 16)
+        (100.5, 116, 89, 105),  # rejection confirms here (index 16) -- open AND close both above 100.01
     ] + [FLAT_ROW])  # trailing candle -- proves index 16 has actually closed
     t_daily_reject = d1[16].time
     gate_opens_at = t_daily_reject + timedelta(hours=24)  # Daily candle's true close
@@ -418,7 +418,7 @@ def test_run_backtest_stop_out_blocks_a_later_cycles_signal_entirely():
     d1 = series(d1_base, timedelta(days=1), [FLAT_ROW] * 14 + [
         (110, 112, 99, 100),
         (100.02, 115, 90, 114),
-        (95, 116, 89, 105),
+        (100.5, 116, 89, 105),  # open AND close both above 100.01
     ] + [FLAT_ROW])  # trailing candle -- proves index 16 has actually closed
     t_daily_reject = d1[16].time
     gate_opens_at = t_daily_reject + timedelta(hours=24)
@@ -490,7 +490,7 @@ def test_run_backtest_keeps_a_later_cycles_trade_when_an_earlier_cycles_sl_only_
     d1 = series(d1_base, timedelta(days=1), [FLAT_ROW] * 14 + [
         (110, 112, 99, 100),
         (100.02, 115, 90, 114),
-        (95, 116, 89, 105),
+        (100.5, 116, 89, 105),  # open AND close both above 100.01
     ] + [FLAT_ROW])  # trailing candle -- proves index 16 has actually closed
     t_daily_reject = d1[16].time
     gate_opens_at = t_daily_reject + timedelta(hours=24)

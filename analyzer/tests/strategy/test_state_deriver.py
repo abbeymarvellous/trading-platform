@@ -235,7 +235,7 @@ def test_daily_bias_genuine_inverse_ocl_resolves_as_a_new_bearish_candidate(make
         (100, 111, 99, 110),      # 14: bullish -> OCL c1
         (110.02, 130, 105, 125),  # 15: bullish -> OCL c2, alignment ~110.01, direction BUY
         (112, 113, 95, 105),      # 16: closes 105 < 110.01 -> breaks, flips to Inverse OCL (SELL, alignment 110.01)
-        (115, 120, 95, 100),      # 17 (today): mitigates AND closes back below 110.01, same candle -> Inverse OCL SELL rejection confirms
+        (108, 120, 95, 100),      # 17 (today): mitigates, open AND close both back below 110.01, same candle -> Inverse OCL SELL rejection confirms
     ])
     result = derive_daily_bias(candles, TOL, lookback_candles=50, enabled_daily_pois=ALL_POI_TYPES)
     assert result is not None
@@ -277,7 +277,7 @@ def test_daily_bias_tiebreaks_by_most_recently_formed_poi_when_multiple_valid_to
         (110.02, 112, 90, 95),    # 15: A -- resistance key level, alignment ~110.01, zone [90,112]
         (58, 72, 57, 70),         # 16: bullish, unrelated to A
         (70.02, 71, 40, 50),      # 17: bearish -> B -- resistance key level, alignment ~70.01, zone [40,72]
-        (75, 115, 35, 50),        # 18: today -- wide enough to mitigate+confirm both A and B at once
+        (65, 115, 35, 50),        # 18: today -- wide enough to mitigate+confirm both A and B at once; open (65) also below BOTH levels so the whole body clears B's own (lower) level too
     ])
     result = derive_daily_bias(candles, TOL, lookback_candles=50, enabled_daily_pois=ALL_POI_TYPES)
     assert result is not None
@@ -377,7 +377,7 @@ def test_h4_validation_in_zone_recovered_when_anchor_eventually_rejects_off_its_
         (110.02, 112, 90, 95),    # 15
         (113, 125, 112, 120),     # 16: confirmed breakout -> anchor (RBS), zone [90,112]
         (118, 119, 95, 105),      # 17: in-zone trigger -- closes 105 < 110.01, low=95 stays above zone_low(90), no sweep
-        (105, 115, 104, 112),     # 18: anchor recovers -- closes back above 110.01
+        (110.5, 115, 104, 112),   # 18: anchor recovers -- open AND close both back above 110.01
     ])
     atr = atr_series(candles, period=14)
     key_level = _base_key_level(candles, Direction.BUY, 16)
@@ -727,7 +727,7 @@ def test_h4_validation_rule_b_shifted_by_a_repeat_rejection_off_the_same_poi(mak
         (118, 119, 95, 115),      # 17: original resolves here (same-candle mitigate+confirm)
         (120, 140, 119, 135),     # 18: runs away up, clear of the zone
         (135, 136, 95, 105),      # 19: re-touches zone [90,112], closes 105 < 110.01 -- mitigated, no confirm yet
-        (105, 116, 104, 113),     # 20: closes back above 110.01 -> repeat rejection confirms, off the same anchor
+        (110.5, 116, 104, 113),   # 20: open AND close both back above 110.01 -> repeat rejection confirms, off the same anchor
     ])
     key_level = _base_key_level(candles, Direction.BUY, 16)
     result = resolve_h4_validation(
@@ -841,7 +841,7 @@ def test_h4_validation_rule_c_fresh_candidate_can_be_a_flipped_rbs(make_candles)
         (125.02, 126, 119, 121),  # 19: bearish -> fresh resistance level (opposite/SELL), alignment ~125.01
         (121, 140, 120, 135),     # 20: breaks it upward (close 135 > 125.01) -> flips to RBS
         (135, 136, 115, 120),     # 21: dips into its zone, no confirm yet
-        (120, 141, 119, 130),     # 22: closes back above 125.01 -> flipped RBS rejection confirmed
+        (125.5, 141, 119, 130),   # 22: open AND close both back above 125.01 -> flipped RBS rejection confirmed
     ])
     atr = atr_series(candles, period=14)
     key_level = _base_key_level(candles, Direction.BUY, 16)

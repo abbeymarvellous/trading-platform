@@ -214,7 +214,7 @@ def test_find_rejection_requires_mitigation_before_confirmation(make_candles):
     candles = make_candles([
         (105, 106, 104, 105),   # never touches the zone: closing above 100 here must NOT count
         (101, 102, 99, 99.8),   # touches zone (low=99 <= mitigation_high=100), closes below level: no confirm yet
-        (99.8, 108, 99, 107),   # confirms: closes back above level 100
+        (100.5, 108, 99, 107),  # confirms: OPEN and close both back above level 100
     ])
     event = find_rejection(
         level_price=100, direction=Direction.BUY,
@@ -253,13 +253,52 @@ def test_find_rejection_returns_none_without_confirmation(make_candles):
     assert event is None
 
 
+def test_find_rejection_a_straddling_body_does_not_confirm_close_alone_is_not_enough(make_candles):
+    # Regression for the whole-body rejection rule: a candle whose body
+    # straddles the level (opens on the WRONG side, closes on the
+    # correct one) must NOT confirm, even though its close alone would
+    # satisfy the old bare-crossing check. Real case that proved this:
+    # the 2026-06-11 01:00 SBR candle (O=34492.59 above a 34461.75 SELL
+    # level, C=34394.63 below) -- confirmed invalid by the strategy owner
+    # despite closing on the correct side.
+    candles = make_candles([
+        (101, 102, 99, 99.8),   # touches zone, no confirm yet
+        (99.5, 108, 99, 107),   # STRADDLES: open=99.5 (wrong side, below 100), close=107 (correct side) -- must NOT confirm
+    ])
+    event = find_rejection(
+        level_price=100, direction=Direction.BUY,
+        mitigation_high=100, mitigation_low=98,
+        candles=candles, start_index=0,
+    )
+    assert event is None
+
+
+def test_find_rejection_a_fully_correct_side_body_still_confirms(make_candles):
+    # The positive counterpart to the straddling-body test above -- a
+    # candle whose ENTIRE body (open and close) already sits on the
+    # correct side still confirms normally. Not a regression by itself,
+    # but pairs with the straddling case to prove the fix distinguishes
+    # the two rather than rejecting everything.
+    candles = make_candles([
+        (101, 102, 99, 99.8),   # touches zone, no confirm yet
+        (100.5, 108, 99, 107),  # fully correct side: open=100.5 and close=107, both above 100
+    ])
+    event = find_rejection(
+        level_price=100, direction=Direction.BUY,
+        mitigation_high=100, mitigation_low=98,
+        candles=candles, start_index=0,
+    )
+    assert event is not None
+    assert event.confirmation_index == 1
+
+
 def test_find_latest_rejection_returns_the_first_when_only_one_cycle_exists(make_candles):
     # Same shape as find_rejection's own basic case -- with a single
     # mitigate-then-confirm cycle, find_latest_rejection must agree with
     # find_rejection exactly.
     candles = make_candles([
         (101, 102, 99, 99.8),   # touches zone, no confirm yet
-        (99.8, 108, 99, 107),   # confirms: closes back above level 100
+        (100.5, 108, 99, 107),  # confirms: OPEN and close both back above level 100
     ])
     event = find_latest_rejection(
         level_price=100, direction=Direction.BUY,
@@ -276,11 +315,11 @@ def test_find_latest_rejection_re_arms_after_a_confirmed_cycle_and_returns_the_l
     # touch of the zone opens a brand new, independent cycle, and its own
     # later confirmation is what gets returned -- not the first one.
     candles = make_candles([
-        (101, 102, 99, 99.8),    # 0: touches zone
-        (99.8, 108, 99, 107),    # 1: confirms cycle #1
-        (107, 108, 106, 107.5),  # 2: away from the zone, irrelevant
-        (107.5, 108, 99, 99.6),  # 3: re-touches the zone -- cycle #2 begins
-        (99.6, 110, 99, 109),    # 4: confirms cycle #2
+        (101, 102, 99, 99.8),      # 0: touches zone
+        (100.5, 108, 99, 107),     # 1: confirms cycle #1 (open and close both above 100)
+        (107, 108, 106, 107.5),    # 2: away from the zone, irrelevant
+        (107.5, 108, 99, 99.6),    # 3: re-touches the zone -- cycle #2 begins
+        (100.5, 110, 99, 109),     # 4: confirms cycle #2 (open and close both above 100)
     ])
     event = find_latest_rejection(
         level_price=100, direction=Direction.BUY,

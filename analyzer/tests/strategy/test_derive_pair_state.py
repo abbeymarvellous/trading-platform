@@ -28,7 +28,7 @@ def make_config(**overrides):
 D1_ROWS = [FLAT_ROW] * 14 + [
     (110, 112, 99, 100),
     (100.02, 115, 90, 114),
-    (95, 116, 89, 105),  # rejection confirms here (index 16)
+    (100.5, 116, 89, 105),  # rejection confirms here (index 16) -- open AND close both above 100.01
 ]
 
 # 4H: resistance key level (14-15), breaks at 16, then touches the zone
