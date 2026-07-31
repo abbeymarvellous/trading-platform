@@ -18,8 +18,20 @@ return [
         'key' => env('POSTMARK_API_KEY'),
     ],
 
+    // Overridden at runtime from the encrypted platform_settings 'resend_api_key'
+    // entry -- see App\Services\ResendKeyConfigurator. RESEND_API_KEY here is only
+    // a local-dev fallback for before an admin has configured one via the API.
     'resend' => [
         'key' => env('RESEND_API_KEY'),
+    ],
+
+    'paystack' => [
+        'secret_key' => env('PAYSTACK_SECRET_KEY'),
+        'public_key' => env('PAYSTACK_PUBLIC_KEY'),
+    ],
+
+    'analyzer' => [
+        'token' => env('ANALYZER_API_TOKEN'),
     ],
 
     'ses' => [
